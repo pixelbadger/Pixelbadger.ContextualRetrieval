@@ -1,0 +1,56 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixelBadger.ContextualRetrieval.Api", "Pixelbadger.ContextualRetrieval.Api\PixelBadger.ContextualRetrieval.Api.csproj", "{64B7DB6B-014C-D7C6-D54D-2AE14425B1ED}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "10 - Hosts", "10 - Hosts", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "30 - Domain", "30 - Domain", "{C4E31764-A5F3-4A5A-AA0B-21AE70A54419}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixelBadger.ContextualRetrieval.Domain", "PixelBadger.ContextualRetrieval.Domain\PixelBadger.ContextualRetrieval.Domain.csproj", "{B165EF49-934E-4A9A-BE14-6F936E7085D1}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "20 - Application", "20 - Application", "{B7525306-850B-4AAF-93B8-1EE33D35B385}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixelBadger.ContextualRetrieval.Application", "PixelBadger.ContextualRetrieval.Application\PixelBadger.ContextualRetrieval.Application.csproj", "{637D41F7-F98D-4F6A-BC62-FC3DE48D4B63}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "40 - Infrastructure", "40 - Infrastructure", "{3811A116-8040-4238-996F-8BF62EBE1A8C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixelBadger.ContextualRetrieval.Infrastructure", "PixelBadger.ContextualRetrieval.Infrastructure\PixelBadger.ContextualRetrieval.Infrastructure.csproj", "{3D494105-9B0B-49F8-B4C8-018ECB0CDEF1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{64B7DB6B-014C-D7C6-D54D-2AE14425B1ED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{64B7DB6B-014C-D7C6-D54D-2AE14425B1ED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{64B7DB6B-014C-D7C6-D54D-2AE14425B1ED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{64B7DB6B-014C-D7C6-D54D-2AE14425B1ED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B165EF49-934E-4A9A-BE14-6F936E7085D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B165EF49-934E-4A9A-BE14-6F936E7085D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B165EF49-934E-4A9A-BE14-6F936E7085D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B165EF49-934E-4A9A-BE14-6F936E7085D1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{637D41F7-F98D-4F6A-BC62-FC3DE48D4B63}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{637D41F7-F98D-4F6A-BC62-FC3DE48D4B63}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{637D41F7-F98D-4F6A-BC62-FC3DE48D4B63}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{637D41F7-F98D-4F6A-BC62-FC3DE48D4B63}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3D494105-9B0B-49F8-B4C8-018ECB0CDEF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3D494105-9B0B-49F8-B4C8-018ECB0CDEF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3D494105-9B0B-49F8-B4C8-018ECB0CDEF1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3D494105-9B0B-49F8-B4C8-018ECB0CDEF1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{64B7DB6B-014C-D7C6-D54D-2AE14425B1ED} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{B165EF49-934E-4A9A-BE14-6F936E7085D1} = {C4E31764-A5F3-4A5A-AA0B-21AE70A54419}
+		{637D41F7-F98D-4F6A-BC62-FC3DE48D4B63} = {B7525306-850B-4AAF-93B8-1EE33D35B385}
+		{3D494105-9B0B-49F8-B4C8-018ECB0CDEF1} = {3811A116-8040-4238-996F-8BF62EBE1A8C}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {1C8DC911-20CA-49BE-AF0E-44B757B2CF21}
+	EndGlobalSection
+EndGlobal
