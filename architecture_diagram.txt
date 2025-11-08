@@ -1,0 +1,333 @@
+================================================================================
+                    CONTEXTUAL RETRIEVAL INGESTION ARCHITECTURE
+================================================================================
+
+                                 CLIENT
+                                   |
+                                   | POST /api/ingest
+                                   | {Content, FileName}
+                                   ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            API LAYER                                         │
+│                    IngestController.cs                                       │
+│                                                                              │
+│  • Receives HTTP POST request                                               │
+│  • Maps DTO to IngestRequest command                                        │
+│  • Uses MediatR mediator to dispatch                                        │
+│  • Returns IngestResponseDto with status                                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                   |
+                    Returns 200 OK (async)
+                                   |
+                                   ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        APPLICATION LAYER                                     │
+│              IngestRequestHandler.cs (MediatR)                              │
+│                                                                              │
+│  • Validates: content not empty                                             │
+│  • Creates IngestRequest domain model with GUID                             │
+│  • Stores to Azure Blob Storage via repository                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                   |
+        Stores serialized IngestRequest as blob
+                                   |
+                                   ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      INFRASTRUCTURE LAYER                                    │
+│              AzureStorageIngestRequestRepository.cs                         │
+│                                                                              │
+│  Azure Blob Storage: 'ingestrequests' container                             │
+│  • Each blob named by request GUID                                          │
+│  • JSON serialized IngestRequest                                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+================================================================================
+                         BACKGROUND PROCESSING
+================================================================================
+
+                        Every 5 Seconds
+                             |
+                             ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    IngestBackgroundService.cs                               │
+│                                                                              │
+│  • Polls Azure Blob Storage queue                                           │
+│  • Gets batch of up to 20 requests                                          │
+│  • Processes each sequentially                                              │
+│  • Deletes processed blobs                                                  │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                   |
+              For each IngestRequest in batch
+                                   |
+                                   ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      INGESTION ORCHESTRATOR                                  │
+│                   DocumentIngest.cs                                         │
+│                                                                              │
+│  Coordinates the entire chunking → context → embedding → storage pipeline   │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+================================================================================
+                        INGESTION PIPELINE
+================================================================================
+
+STEP 1: DOCUMENT CHUNKING
+┌──────────────────────────────────┐
+│  ParagraphDocumentChunker        │
+│  ─────────────────────────────── │
+│  Input: Raw document text        │
+│  Process:                        │
+│  1. Split by "\n\n"             │
+│  2. Filter chunks < 12 chars     │
+│  3. Trim whitespace              │
+│  Output: List<string> chunks     │
+└──────────────────────────────────┘
+          |
+          | List<Chunk>
+          ↓
+
+STEP 2: CONTEXT GENERATION (Contextual Retrieval Core)
+┌──────────────────────────────────┐
+│  ContextGenerator.cs             │
+│  ─────────────────────────────── │
+│  Uses: Semantic Kernel           │
+│  Model: gpt-5-nano               │
+│  ─────────────────────────────── │
+│  For each chunk:                 │
+│  1. Send full document (cached)  │
+│  2. Send chunk to contextualize  │
+│  3. LLM generates context        │
+│                                  │
+│  Prompt Optimization:            │
+│  • System message: full doc      │
+│  • User message: specific chunk  │
+│  • Leverages OpenAI caching      │
+│                                  │
+│  Output: String context          │
+└──────────────────────────────────┘
+          |
+          | For each chunk: {chunk, context}
+          ↓
+
+STEP 3: EMBEDDING GENERATION
+┌──────────────────────────────────┐
+│  EmbeddingGenerator.cs           │
+│  ─────────────────────────────── │
+│  Uses: Semantic Kernel           │
+│  Model: text-embedding-3-large   │
+│  ─────────────────────────────── │
+│  1. Combine: chunk + "\n\n" +    │
+│     "Context: " + context        │
+│  2. Send combined text to model  │
+│  3. Receive 3072-dim vector      │
+│                                  │
+│  Output: float[3072]             │
+└──────────────────────────────────┘
+          |
+          | {chunk, context, embedding}
+          ↓
+
+STEP 4: CREATE DOCUMENT CHUNK ENTITY
+┌──────────────────────────────────┐
+│  DocumentChunk Domain Model      │
+│  ─────────────────────────────── │
+│  Id: GUID                        │
+│  DocumentId: Parent GUID         │
+│  ChunkText: Original text        │
+│  Context: Generated context      │
+│  Embedding: float[3072]          │
+│  SourceFile: Original filename   │
+│  Similarity: 0.0 (set on search) │
+└──────────────────────────────────┘
+          |
+          | Ready to store
+          ↓
+
+STEP 5: PERSIST TO VECTOR DATABASE
+┌──────────────────────────────────┐
+│  SqliteDocumentChunkRepository   │
+│  ─────────────────────────────── │
+│  Technology: SQLite + sqlite-vec │
+│  ─────────────────────────────── │
+│  • UpsertAsync(documentChunk)    │
+│  • Stores chunk + context text   │
+│  • Indexes 3072-dim embedding    │
+│  • Uses cosine distance metric   │
+│                                  │
+│  Table: document_chunks          │
+│  Collection: SQLiteCollection    │
+└──────────────────────────────────┘
+          |
+          | All chunks indexed
+          ↓
+      Document fully
+      ingested &
+      searchable
+
+
+================================================================================
+                    SEMANTIC KERNEL INTEGRATION
+================================================================================
+
+Semantic Kernel Builder Configuration:
+┌────────────────────────────────────────────────────────────────────────────┐
+│                                                                             │
+│  kernelBuilder.AddOpenAIChatCompletion(                                    │
+│      modelName: "gpt-5-nano",                                              │
+│      openAIClient: configuredClient                                        │
+│  );                                                                         │
+│                                                                             │
+│  kernelBuilder.AddOpenAIEmbeddingGenerator(                                │
+│      modelName: "text-embedding-3-large",                                  │
+│      openAIClient: configuredClient                                        │
+│  );                                                                         │
+│                                                                             │
+│  Kernel kernel = kernelBuilder.Build();                                    │
+│  services.AddSingleton(kernel);                                            │
+│  services.AddSingleton(kernel.GetRequiredService<IChatCompletionService>);│
+│  services.AddSingleton(kernel.GetRequiredService<IEmbeddingGenerator>);   │
+│                                                                             │
+└────────────────────────────────────────────────────────────────────────────┘
+
+Services Provided:
+  • IChatCompletionService: Used by ContextGenerator
+  • IEmbeddingGenerator<string, Embedding<float>>: Used by EmbeddingGenerator
+
+
+================================================================================
+                      DATA STORAGE ARCHITECTURE
+================================================================================
+
+┌──────────────────────┐          ┌─────────────────────────┐
+│ INGEST QUEUE STORAGE │          │ VECTOR STORE STORAGE    │
+│                      │          │                         │
+│ Azure Blob Storage   │          │ SQLite + sqlite-vec     │
+│                      │          │                         │
+│ Container:           │          │ Database:               │
+│ 'ingestrequests'     │          │ vectorstore.db          │
+│                      │          │                         │
+│ Blobs:               │          │ Table:                  │
+│ {GUID}.json          │          │ document_chunks         │
+│                      │          │                         │
+│ Format:              │          │ Columns:                │
+│ {                    │          │ • id (key)              │
+│   "id": "{GUID}",    │          │ • document_id           │
+│   "content": "...",  │          │ • chunk_text            │
+│   "fileName": "..."  │          │ • context               │
+│ }                    │          │ • embedding (3072-dim)  │
+│                      │          │ • source_file           │
+│ Lifecycle:           │          │ • similarity (search)   │
+│ 1. Created by API    │          │                         │
+│ 2. Read by service   │          │ Search: Cosine distance │
+│ 3. Deleted after     │          │ between query & chunks  │
+│    processing        │          │                         │
+└──────────────────────┘          └─────────────────────────┘
+
+
+================================================================================
+                      REQUEST/RESPONSE FLOW
+================================================================================
+
+CLIENT REQUEST:
+{
+  "content": "Long document text...",
+  "fileName": "document.txt"
+}
+          |
+          ↓
+INGEST CONTROLLER (201 Created)
+{
+  "message": "Prepared document for ingest: document.txt"
+}
+
+Meanwhile (Background):
+  • Request queued to Azure Storage
+  • Service polls every 5 seconds
+  • DocumentIngest processes in pipeline
+  • Chunks stored with embeddings & context
+  • Available for search immediately
+
+
+================================================================================
+                        CONTEXTUAL RETRIEVAL BENEFIT
+================================================================================
+
+TRADITIONAL CHUNKING & EMBEDDING:
+Chunk: "The temperature increased"
+Embedding: [0.23, 0.45, 0.67, ... 3072 dims]
+Problem: Vector only captures literal meaning, loses document context
+
+CONTEXTUAL RETRIEVAL (This System):
+Chunk: "The temperature increased"
+Context (LLM-generated): "Describes cooling system failure in Section 3, 
+                          explaining why temperature rose above threshold"
+Combined for Embedding: "The temperature increased\n\nContext: Describes 
+                        cooling system failure in Section 3, explaining why 
+                        temperature rose above threshold"
+Embedding: [0.32, 0.51, 0.71, ... 3072 dims]
+Benefit: Vector captures both semantic meaning AND contextual role in document
+
+
+================================================================================
+                         CONFIGURATION REQUIREMENTS
+================================================================================
+
+appsettings.json:
+
+{
+  "Azure": {
+    "Storage": {
+      "ConnectionString": "DefaultEndpointsProtocol=https;AccountName=...;"
+    }
+  },
+  "OpenAI": {
+    "ApiKey": "sk-...",
+    "ChatModel": "gpt-5-nano",           // For context generation
+    "EmbeddingModel": "text-embedding-3-large"  // 3072-dim vectors
+  },
+  "Database": {
+    "ConnectionString": "Data Source=C:/path/vectorstore.db"
+  }
+}
+
+Requirements:
+  • Azure Storage Account (or emulator)
+  • OpenAI API key with access to:
+    - gpt-5-nano (or specified chat model)
+    - text-embedding-3-large (or specified embedding model)
+  • SQLite database file (auto-created if not exists)
+
+
+================================================================================
+                        PERFORMANCE CHARACTERISTICS
+================================================================================
+
+Bottleneck Analysis:
+
+Fast Operations:
+  • Chunking: O(n) where n = document length
+  • Storage to SQLite: ~10-50ms per chunk
+  
+Slow Operations (API calls):
+  • Context Generation: 
+    - 1 API call per chunk
+    - ~200-500ms per chunk (with prompt caching)
+    - Cached prompt reduces token usage & latency
+  
+  • Embedding Generation:
+    - 1 API call per chunk
+    - ~50-150ms per chunk
+
+Total per chunk: ~250-650ms
+Document with 20 chunks: ~5-13 seconds
+Document with 100 chunks: ~25-65 seconds
+
+Optimizations Implemented:
+  • OpenAI Prompt Caching: Document cached, only chunk varies
+  • Batch Processing: 20 documents per queue poll
+  • Singleton Services: No repeated initialization
+  • Asynchronous Processing: Non-blocking HTTP response
+
+
+================================================================================
